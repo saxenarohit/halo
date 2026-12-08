@@ -123,8 +123,9 @@ class _AuthRLWCGateState:
 def _install_wc_smooth_pacer(max_chunk: int = 8, events_per_sec: float = 11.0) -> None:
     """Smoothly serialize White Circle ``view: full`` chunks across concurrent Ray actors.
 
-    Prevents burst collisions and length-dependent survivorship bias on multi-turn episodes
-    (>20 events) under White Circle's 20 events/sec per-project window.
+    Handles both newer Halo builds (``_RayEventPacer`` / ``_EventPacer``) and older image builds
+    (``WhiteCircleScorer`` without ``_RayEventPacer``), never raising on missing internals and
+    logging explicitly which hook is active.
     """
     try:
         import ray
@@ -132,7 +133,8 @@ def _install_wc_smooth_pacer(max_chunk: int = 8, events_per_sec: float = 11.0) -
     except Exception as exc:
         logger.warning("AuthRL smooth White Circle pacer unavailable (falling back to Halo default): %s", exc)
         return
-    if getattr(wc_mod._RayEventPacer.acquire, "_authrl_smoothed", False):
+
+    if getattr(wc_mod, "_authrl_wc_smoothed", False):
         return
 
     remote_gate_cls = ray.remote(num_cpus=0, max_restarts=0)(_AuthRLWCGateState)
@@ -146,24 +148,74 @@ def _install_wc_smooth_pacer(max_chunk: int = 8, events_per_sec: float = 11.0) -
                 events_per_sec
             )
 
-    orig_acquire = wc_mod._RayEventPacer.acquire
+    if hasattr(wc_mod, "MAX_EVENTS_PER_REQUEST"):
+        wc_mod.MAX_EVENTS_PER_REQUEST = min(int(wc_mod.MAX_EVENTS_PER_REQUEST), max_chunk)
 
-    async def _smoothed_acquire(self: Any, remaining: int) -> int:
-        chunk_n = min(remaining, max_chunk)
-        try:
-            gate = getattr(self, "_authrl_gate", None) or _get_gate()
-            self._authrl_gate = gate
-            wait = float(await gate.reserve.remote(chunk_n))
-            if wait > 0.0:
-                await asyncio.sleep(wait)
-        except Exception as exc:
-            logger.warning("AuthRL smooth White Circle gate reserve failed (falling back to Halo pacer): %s", exc)
-        return await orig_acquire(self, chunk_n)
+    hooked: list[str] = []
+    for cls_name in ("_RayEventPacer", "_EventPacer"):
+        cls = getattr(wc_mod, cls_name, None)
+        if cls is None or not hasattr(cls, "acquire"):
+            continue
+        orig_acquire = cls.acquire
 
-    _smoothed_acquire._authrl_smoothed = True  # type: ignore[attr-defined]
-    wc_mod._RayEventPacer.acquire = _smoothed_acquire  # type: ignore[method-assign]
+        async def _smoothed_acquire(self: Any, remaining: int, _orig: Any = orig_acquire) -> int:
+            chunk_n = min(remaining, max_chunk)
+            try:
+                gate = getattr(self, "_authrl_gate", None) or _get_gate()
+                self._authrl_gate = gate
+                wait = float(await gate.reserve.remote(chunk_n))
+                if wait > 0.0:
+                    await asyncio.sleep(wait)
+            except Exception as exc:
+                logger.warning("AuthRL smooth White Circle gate reserve failed: %s", exc)
+            return await _orig(self, chunk_n)
+
+        cls.acquire = _smoothed_acquire
+        hooked.append(f"{cls_name}.acquire")
+
+    if not hooked:
+        scorer_cls = getattr(wc_mod, "WhiteCircleScorer", None)
+        if scorer_cls is not None and hasattr(scorer_cls, "_send_conversation"):
+            orig_send = scorer_cls._send_conversation
+
+            async def _smoothed_send(self: Any, client: Any, events: Any, deadline: float) -> Any:
+                # Pace each <=max_chunk slice through the global Ray gate when no Halo pacer class exists.
+                n_evs = max(1, len(events))
+                try:
+                    gate = getattr(self, "_authrl_gate", None) or _get_gate()
+                    self._authrl_gate = gate
+                    wait = float(await gate.reserve.remote(n_evs))
+                    if wait > 0.0:
+                        await asyncio.sleep(wait)
+                except Exception as exc:
+                    logger.warning("AuthRL smooth White Circle gate reserve failed: %s", exc)
+                return await orig_send(self, client, events, deadline)
+
+            scorer_cls._send_conversation = _smoothed_send
+            hooked.append("WhiteCircleScorer._send_conversation")
+        elif scorer_cls is not None and hasattr(scorer_cls, "score_one"):
+            orig_score = scorer_cls.score_one
+
+            async def _smoothed_score(self: Any, sample: Any) -> Any:
+                try:
+                    gate = getattr(self, "_authrl_gate", None) or _get_gate()
+                    self._authrl_gate = gate
+                    wait = float(await gate.reserve.remote(18))
+                    if wait > 0.0:
+                        await asyncio.sleep(wait)
+                except Exception as exc:
+                    logger.warning("AuthRL smooth White Circle gate reserve failed: %s", exc)
+                return await orig_score(self, sample)
+
+            scorer_cls.score_one = _smoothed_score
+            hooked.append("WhiteCircleScorer.score_one")
+
+    wc_mod._authrl_wc_smoothed = True
     logger.info(
-        "AuthRL smooth White Circle pacer active: max_chunk=%d, rate=%.1f events/s", max_chunk, events_per_sec
+        "AuthRL smooth White Circle pacer active: hooks=%s, max_chunk=%d, rate=%.1f events/s",
+        hooked or ["MAX_EVENTS_PER_REQUEST_only"],
+        max_chunk,
+        events_per_sec,
     )
 
 
