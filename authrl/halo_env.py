@@ -109,7 +109,7 @@ class AuthRLEnvironment(NativeToolUseEnvironment):
 
 
 class _AuthRLWCGateState:
-    def __init__(self, rate: float = 11.0) -> None:
+    def __init__(self, rate: float = 7.5) -> None:
         self._rate = rate
         self._next_free = 0.0
 
@@ -120,7 +120,7 @@ class _AuthRLWCGateState:
         return max(0.0, start - now)
 
 
-def _install_wc_smooth_pacer(max_chunk: int = 8, events_per_sec: float = 11.0) -> None:
+def _install_wc_smooth_pacer(max_chunk: int = 6, events_per_sec: float = 7.5) -> None:
     """Smoothly serialize White Circle ``view: full`` chunks across concurrent Ray actors.
 
     Handles both newer Halo builds (``_RayEventPacer`` / ``_EventPacer``) and older image builds

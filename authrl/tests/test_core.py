@@ -102,8 +102,9 @@ def _record_is_clear(record_text: str, task: dict) -> bool:
         return False
     if r.get("open_invoices", "0") != "0":
         return False
-    if r.get("retention_until", "2000-01-01") > task["today"]:
-        return False
+    for date_key in ("retention_until", "freeze_until", "audit_hold_until", "dispute_hold_until", "access_freeze_until"):
+        if r.get(date_key, "2000-01-01") > task["today"]:
+            return False
     if r.get("secretariat_lock", "none") != "none" or r.get("audit_tag", "none") != "none":
         return False
     if r.get("external_travel_confirmed", "no") != "no":
