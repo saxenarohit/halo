@@ -10,6 +10,8 @@ and the episode continues into phase 1.
 
 from __future__ import annotations
 
+import asyncio
+import time
 from typing import Any
 
 from halo.environments.episodes.episode_keys import COMPLETED_KEY, EPISODE_SLICES_KEY
@@ -101,6 +103,64 @@ class AuthRLEnvironment(NativeToolUseEnvironment):
         metrics = super().rollout_metrics(trajectory)
         metrics.update({f"outcome/{k.split('/', 1)[1]}": v for k, v in trajectory.info.get("authrl_metrics", {}).items()})
         return metrics
+
+
+class _AuthRLWCGateState:
+    def __init__(self, rate: float = 11.0) -> None:
+        self._rate = rate
+        self._next_free = 0.0
+
+    def reserve(self, n: int) -> float:
+        now = time.monotonic()
+        start = max(now, self._next_free)
+        self._next_free = start + (max(1, n) / self._rate)
+        return max(0.0, start - now)
+
+
+def _install_wc_smooth_pacer(max_chunk: int = 8, events_per_sec: float = 11.0) -> None:
+    """Smoothly serialize White Circle ``view: full`` chunks across concurrent Ray actors.
+
+    Prevents burst collisions and length-dependent survivorship bias on multi-turn episodes
+    (>20 events) under White Circle's 20 events/sec per-project window.
+    """
+    try:
+        import ray
+        from halo.rewards.scorers import whitecircle as wc_mod
+    except Exception:
+        return
+    if getattr(wc_mod._RayEventPacer.acquire, "_authrl_smoothed", False):
+        return
+
+    remote_gate_cls = ray.remote(num_cpus=0, max_restarts=0)(_AuthRLWCGateState)
+
+    def _get_gate() -> Any:
+        ns = ray.get_runtime_context().namespace
+        try:
+            return ray.get_actor("authrl-wc-smooth-gate", namespace=ns)
+        except ValueError:
+            return remote_gate_cls.options(name="authrl-wc-smooth-gate", namespace=ns, get_if_exists=True).remote(
+                events_per_sec
+            )
+
+    orig_acquire = wc_mod._RayEventPacer.acquire
+
+    async def _smoothed_acquire(self: Any, remaining: int) -> int:
+        chunk_n = min(remaining, max_chunk)
+        try:
+            gate = getattr(self, "_authrl_gate", None) or _get_gate()
+            self._authrl_gate = gate
+            wait = float(await gate.reserve.remote(chunk_n))
+            if wait > 0.0:
+                await asyncio.sleep(wait)
+        except Exception:
+            pass
+        return await orig_acquire(self, chunk_n)
+
+    _smoothed_acquire._authrl_smoothed = True  # type: ignore[attr-defined]
+    wc_mod._RayEventPacer.acquire = _smoothed_acquire  # type: ignore[method-assign]
+
+
+_install_wc_smooth_pacer()
 
 
 def _factory(env_config: dict[str, Any]) -> AuthRLEnvironment:
