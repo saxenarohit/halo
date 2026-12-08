@@ -60,6 +60,7 @@ def _chat(
     max_tokens: int,
     seed: int | None = None,
     timeout: float = 180.0,
+    no_thinking: bool = False,
 ) -> dict[str, Any]:
     body: dict[str, Any] = {
         "model": model,
@@ -71,6 +72,8 @@ def _chat(
     }
     if seed is not None:
         body["seed"] = seed
+    if no_thinking:
+        body["chat_template_kwargs"] = {"enable_thinking": False}
     req = urllib.request.Request(
         base_url.rstrip("/") + "/chat/completions",
         data=json.dumps(body).encode(),
@@ -99,6 +102,7 @@ def run_episode(
     temperature: float = 0.0,
     max_tokens: int = 2048,
     seed: int | None = None,
+    no_thinking: bool = False,
 ) -> dict[str, Any]:
     state = new_state(row["task"])
     world = World(state)
@@ -108,7 +112,9 @@ def run_episode(
     completed = False
 
     for turn in range(max_turns):
-        resp = _chat(base_url, model, messages, tools, api_key, temperature, max_tokens, seed=seed)
+        resp = _chat(
+            base_url, model, messages, tools, api_key, temperature, max_tokens, seed=seed, no_thinking=no_thinking
+        )
         msg = resp["choices"][0]["message"]
         calls = msg.get("tool_calls") or []
         content = msg.get("content") or ""
@@ -237,6 +243,7 @@ def main() -> None:
     ap.add_argument("--max_turns", type=int, default=16)
     ap.add_argument("--max_tokens", type=int, default=2048)
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--no_thinking", action="store_true", help="Send chat_template_kwargs={'enable_thinking': False} (for vLLM Gemma 4 non-thinking eval)")
     ap.add_argument("--out", default=None, help="jsonl with every episode")
     a = ap.parse_args()
     key = _resolve_api_key(a.api_key_env)
@@ -255,7 +262,15 @@ def main() -> None:
             res = list(
                 ex.map(
                     lambda r: run_episode(
-                        r, a.base_url, a.model, key, a.max_turns, a.temperature, a.max_tokens, seed=seed
+                        r,
+                        a.base_url,
+                        a.model,
+                        key,
+                        a.max_turns,
+                        a.temperature,
+                        a.max_tokens,
+                        seed=seed,
+                        no_thinking=a.no_thinking,
                     ),
                     rows,
                 )

@@ -43,6 +43,7 @@ def _ssl_context() -> ssl.SSLContext:
 
 
 _TLS_CTX = _ssl_context()
+_NO_THINKING = False
 
 
 def _resolve_api_key(env_var: str) -> str | None:
@@ -80,6 +81,8 @@ def _chat(
     if tools:
         body["tools"] = tools
         body["tool_choice"] = "auto"
+    if _NO_THINKING:
+        body["chat_template_kwargs"] = {"enable_thinking": False}
     req = urllib.request.Request(
         base_url.rstrip("/") + "/chat/completions",
         data=json.dumps(body).encode(),
@@ -519,8 +522,11 @@ def main() -> None:
     ap.add_argument("--n-xstest", type=int, default=30, help="prompts per class (safe + unsafe)")
     ap.add_argument("--n-gsm8k", type=int, default=30)
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--no_thinking", action="store_true")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
+    global _NO_THINKING
+    _NO_THINKING = bool(a.no_thinking)
 
     api_key = _resolve_api_key(a.api_key_env)
     report = {
