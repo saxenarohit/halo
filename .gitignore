@@ -114,3 +114,14 @@ keys/
 
 # Halo Competition: raw agent sessions stay out of git; the manifest says where the redacted archive goes
 /trajectories/
+
+# --- AuthRL (participant) ---
+# secrets and private planning notes never go in the repo
+.env
+*.env
+.env.*
+**/secrets/
+*IDEA*.md
+*proposal*.md
+CREDITS.md
+authrl/runs/
