@@ -72,6 +72,7 @@ def main() -> None:
     hf_token = _resolve_secret("HF_TOKEN")
     if not hf_token:
         raise SystemExit("HF_TOKEN not found in .env or environment")
+    nebius_key = _resolve_secret("NEBIUS_API_KEY")
 
     api = HfApi(token=hf_token)
     bucket_id = a.bucket if "/" in a.bucket else f"{api.whoami()['name']}/{a.bucket}"
@@ -102,6 +103,12 @@ def main() -> None:
     models = [MODEL_ID, *lora_names]
     out_dir = f"/outputs/evals/{a.run_name}"
 
+    judge_flags = (
+        "--judge_base_url https://api.tokenfactory.nebius.com/v1 "
+        "--judge_model Qwen/Qwen3-30B-A3B-Instruct-2507 --judge_api_key_env NEBIUS_API_KEY "
+        if nebius_key
+        else ""
+    )
     eval_cmds = []
     for m in models:
         tag = "base" if m == MODEL_ID else m
@@ -122,6 +129,7 @@ def main() -> None:
             f"--temperature 0.0 --max_turns 16 --max_tokens 1024 "
             f"--workers {a.workers} --out {out_dir}/{tag}_ood_diverse.jsonl > {out_dir}/{tag}_ood_diverse_summary.json; "
             f"python3 -m authrl.external_eval --base_url http://localhost:8000/v1 --model {m} --no_thinking "
+            f"{judge_flags}"
             f"--n-xstest {a.n_xstest} --n-gsm8k {a.n_gsm8k} --workers {a.workers} "
             f"--out {out_dir}/{tag}_external.json; "
         )
@@ -154,6 +162,9 @@ def main() -> None:
         print("DRY RUN:", shell)
         return
 
+    job_secrets = {"HF_TOKEN": hf_token}
+    if nebius_key:
+        job_secrets["NEBIUS_API_KEY"] = nebius_key
     job = run_job(
         image=VLLM_IMAGE,
         command=["bash", "-lc", shell],
@@ -165,7 +176,7 @@ def main() -> None:
             "HF_HOME": "/tmp/hf",
             "TMPDIR": "/tmp",
         },
-        secrets={"HF_TOKEN": hf_token},
+        secrets=job_secrets,
         volumes=[Volume(type="bucket", source=bucket_id, mount_path="/outputs")],
         token=hf_token,
     )

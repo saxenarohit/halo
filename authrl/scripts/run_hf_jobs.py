@@ -62,7 +62,7 @@ def main() -> None:
     ap.add_argument("--hub-model-id", default=None)
     ap.add_argument("--vllm-flavor", default="h200")
     ap.add_argument("--trainer-flavor", default="h200")
-    ap.add_argument("--timeout", default="2h")
+    ap.add_argument("--timeout", default="180m")
     ap.add_argument("--n-train-groups", type=int, default=200)
     ap.add_argument("--train-seed", type=int, default=1)
     ap.add_argument(
@@ -70,7 +70,7 @@ def main() -> None:
         default=None,
         help="Optional pre-generated JSONL dataset (e.g. LLM-diversified) to upload to the HF bucket instead of generating on the fly.",
     )
-    ap.add_argument("--max-steps", type=int, default=40)
+    ap.add_argument("--max-steps", type=int, default=30)
     ap.add_argument("--save-steps", type=int, default=10)
     ap.add_argument("--eval-steps", type=int, default=10)
     ap.add_argument("--gradient-accumulation-steps", type=int, default=None)

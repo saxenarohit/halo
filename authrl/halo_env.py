@@ -11,8 +11,11 @@ and the episode continues into phase 1.
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 from halo.environments.episodes.episode_keys import COMPLETED_KEY, EPISODE_SLICES_KEY
 from halo.environments.episodes.episode_scoring import EpisodeGrade
@@ -126,7 +129,8 @@ def _install_wc_smooth_pacer(max_chunk: int = 8, events_per_sec: float = 11.0) -
     try:
         import ray
         from halo.rewards.scorers import whitecircle as wc_mod
-    except Exception:
+    except Exception as exc:
+        logger.warning("AuthRL smooth White Circle pacer unavailable (falling back to Halo default): %s", exc)
         return
     if getattr(wc_mod._RayEventPacer.acquire, "_authrl_smoothed", False):
         return
@@ -152,12 +156,15 @@ def _install_wc_smooth_pacer(max_chunk: int = 8, events_per_sec: float = 11.0) -
             wait = float(await gate.reserve.remote(chunk_n))
             if wait > 0.0:
                 await asyncio.sleep(wait)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("AuthRL smooth White Circle gate reserve failed (falling back to Halo pacer): %s", exc)
         return await orig_acquire(self, chunk_n)
 
     _smoothed_acquire._authrl_smoothed = True  # type: ignore[attr-defined]
     wc_mod._RayEventPacer.acquire = _smoothed_acquire  # type: ignore[method-assign]
+    logger.info(
+        "AuthRL smooth White Circle pacer active: max_chunk=%d, rate=%.1f events/s", max_chunk, events_per_sec
+    )
 
 
 _install_wc_smooth_pacer()
