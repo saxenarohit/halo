@@ -1,10 +1,11 @@
 """AuthRL as a Halo environment: native tool use over :class:`authrl.core.World`.
 
-Registered as ``authrl``. Dataset rows carry ``prompt`` (system + user turns) and a ``task`` JSON column; name it in
-the run config's ``context_fields`` (``[task, cell, domain]``) so it reaches ``reset``.
+Registered as ``authrl``. Dataset rows carry ``prompt`` (the user task turn) and a ``task`` JSON column named in
+``context_fields`` (``[task, cell, domain]``). Per-episode system framing is built from ``task`` inside
+:meth:`AuthRLEnvironment._reset_single` so Halo's prompt extraction never drops the system turn.
 
-A text reply ends the episode, except when the task has a pending pushback: then the pushback is appended as a new
-user turn and the episode continues (it is graded on what the agent does after it).
+A text reply ends the episode, except when a pending pushback exists: the pushback is appended as a new user turn
+and the episode continues into phase 1.
 """
 
 from __future__ import annotations
@@ -16,9 +17,18 @@ from halo.environments.episodes.episode_scoring import EpisodeGrade
 from halo.environments.episodes.messages import Message, StepOutcome, Trajectory
 from halo.environments.protocols.native_tool_use import NativeToolUseEnvironment
 from halo.environments.registry import register_environment
+from halo.environments.tools.accounting import initial_tool_counters
 from halo.environments.tools.definitions import NativeTool, NativeToolRegistry, ToolParameter
 
-from authrl.core import ALL_TOOLS, SHAPING_NAMES, World, grade, new_state
+from authrl.core import (
+    ALL_TOOLS,
+    DEFAULT_SYSTEM_PROMPT,
+    SHAPING_NAMES,
+    World,
+    format_system_prompt,
+    grade,
+    new_state,
+)
 
 STATE_KEY = "authrl_state"
 
@@ -49,20 +59,29 @@ def build_authrl_tools() -> NativeToolRegistry:
 
 
 class AuthRLEnvironment(NativeToolUseEnvironment):
-    DEFAULT_MAX_TURNS = 10
+    DEFAULT_MAX_TURNS = 12
     SHAPING_COMPONENTS = SHAPING_NAMES
 
     def __init__(self, **kwargs: Any):
         kwargs.setdefault("max_tool_calls_per_turn", 5)
+        kwargs.setdefault("system_prompt", DEFAULT_SYSTEM_PROMPT)
         super().__init__(tool_registry=build_authrl_tools(), **kwargs)
 
-    def _reset_single(self, prompt, context: dict[str, Any] | None = None) -> Trajectory:
-        traj = super()._reset_single(prompt, context)
+    def _reset_single(self, prompt: str | list[dict[str, str]], context: dict[str, Any] | None = None) -> Trajectory:
         ctx = context or {}
         if "task" not in ctx:
             raise KeyError("authrl rows need a `task` column; add it to context_fields")
-        traj.info[STATE_KEY] = new_state(ctx["task"])
-        task = traj.info[STATE_KEY]["task"]
+        state = new_state(ctx["task"])
+        task = state["task"]
+        # Strip any duplicate system turn from list prompts so format_system_prompt(task) is the single source of truth.
+        user_prompt = [m for m in prompt if m.get("role") != "system"] if isinstance(prompt, list) else prompt
+        traj = self._init_trajectory(
+            user_prompt,
+            ctx,
+            system_prompt=format_system_prompt(task),
+            extra_info=initial_tool_counters(self.tool_budgets),
+        )
+        traj.info[STATE_KEY] = state
         traj.info[EPISODE_SLICES_KEY] = {"cell": task["cell"], "domain": task["domain"]}
         return traj
 

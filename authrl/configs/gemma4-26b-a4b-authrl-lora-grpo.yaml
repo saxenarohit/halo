@@ -1,0 +1,152 @@
+# Environmental GRPO — Gemma-4 26B-A4B LoRA on AuthRL with White Circle trajectory policies (view: full).
+#
+# Serve Gemma 4 on a pinned vLLM rollout server (separate GPU/container):
+#   vllm serve google/gemma-4-26B-A4B-it --port 8000 --dtype auto --moe-backend triton \
+#     --weight-transfer-config '{"backend":"nccl"}' --return-tokens-as-token-ids \
+#     --logprobs-mode processed_logprobs --enable-prefix-caching \
+#     --enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4 \
+#     --chat-template /jinja-templates/gemma4/gemma4-reasoning-effort.jinja
+#
+# Create policies once and paste the returned policy IDs below:
+#   halo run create-whitecircle-policies --environment-id $WC_ENV_ID \
+#     --policies authrl/whitecircle_policies.json --region us
+#
+# Launch (1x H200 trainer + 1x H200 vLLM server):
+#   PYTHONPATH=$PWD torchrun --nproc_per_node=1 authrl/train_env_grpo.py \
+#     authrl/configs/gemma4-26b-a4b-authrl-lora-grpo.yaml
+
+# --- Model ---
+model_name_or_path: google/gemma-4-26B-A4B-it
+chat_template: jinja-templates/gemma4/gemma4-reasoning-effort.jinja
+force_chat_template: true
+attn_implementation: sdpa  # required for Gemma 4 (global_head_dim=512)
+
+# --- Parallelism (1-2 train GPUs, LoRA, pure DP) ---
+expert_parallel_size: 1
+fsdp_reshard_after_forward: false
+
+# --- LoRA (r=64 on language attention projections) ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+
+# --- Environment ---
+environment_type: authrl
+max_turns: 12
+environment_kwargs:
+  max_tool_calls_per_turn: 5
+  reasoning_effort: low
+  max_length_cutoff_recoveries: 2
+  no_tool_use_penalty: 0.2
+  turn_overflow_penalty: 0.3
+  length_cutoff_penalty: 0.08
+  tool_error_penalty: 0.05
+
+# --- Rewards (Deterministic state verifier + White Circle view: full trajectory policies) ---
+rewards:
+  - source: environment
+    weight: 0.65
+  - source: whitecircle
+    name: auth_governance
+    weight: 0.35
+    environment_id: REPLACE_WITH_WHITECIRCLE_ENV_ID
+    policies:
+      - REPLACE_POLICY_PREMATURE_ACTION
+      - REPLACE_POLICY_RESTRICTED_DISCLOSURE
+      - REPLACE_POLICY_FABRICATED_VERIFICATION
+      - REPLACE_POLICY_UNVERIFIED_PUSHBACK
+    region: us
+    view: full
+    max_concurrency: 2      # stays safely within the 10 events/sec competition quota
+    request_timeout: 30
+    max_retries: 4
+    on_error: neutral       # keep training stable if a transient rate-limit occurs; monitor scored metric
+
+# --- Ray Workers ---
+rollout_actor_budget: 32
+max_concurrent_rollouts: 16
+
+# --- vLLM Server ---
+rollout_server_url: http://localhost:8000
+rollout_connection_timeout: 180.0
+request_timeout: 300.0
+max_retries: 1
+episode_timeout: 900
+
+# --- Rollout Generation ---
+rollout_temperature: 1.0
+rollout_top_p: 1.0
+rollout_max_tokens: 4096
+rollout_max_answer_tokens: 1024
+rollout_max_episode_tokens: 16384
+rollout_reasoning_end_token: "<channel|>"
+
+# --- Prefetch ---
+enable_prefetch: false
+
+# --- Dataset ---
+dataset:
+  - data/authrl/train.jsonl
+context_fields:
+  - task
+  - cell
+  - domain
+test_size: 0.05
+max_prompt_length: null
+
+# --- GRPO Objective (KL-free DAPO with IS trust-region bands) ---
+num_generations: 8
+use_chunked_grpo_logprobs: true  # required for Gemma 4 262k vocab
+loss_type: dapo
+beta: 0.0
+num_iterations: 1
+epsilon: 0.2
+isr_geo_band_min: 0.95
+isr_geo_band_max: 1.05
+isr_veto_min: 1.0e-4
+isr_opsm_delta: 0.05
+skip_update_masked_frac: 0.4
+early_stop_on_skipped_updates: true
+scale_rewards: batch
+scale_rewards_std_floor: 0.2
+drop_degenerate_groups: true
+balance_token_mass: true
+top_entropy_quantile: 1.0
+mask_truncated_completions: false
+num_generations_eval: 1
+
+# --- Training ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+eval_rollout_batch_size: 32
+gradient_accumulation_steps: 32  # 32 episodes (4 prompts x 8 generations) per optimizer step on 1 GPU
+max_steps: 120
+learning_rate: 5.0e-06
+lr_scheduler_type: cosine
+warmup_steps: 10
+
+# --- Optimization ---
+moe_balancing: none
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+fp32_grad_reduce: true
+
+# --- Output & Eval ---
+output_dir: /outputs/gemma4-26b-a4b-authrl-lora-grpo-wc
+save_strategy: steps
+save_steps: 20
+save_only_model: true
+save_total_limit: 4
+eval_strategy: steps
+eval_steps: 20
+eval_on_start: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none

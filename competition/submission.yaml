@@ -28,13 +28,18 @@ track: "ft-gemma"
 # Best-use tracks this project also enters, one per partner platform you used:
 #   modal, baseten, nebius (Token Factory), openrouter, firecrawl, lovable, white-circle
 # They aren't separate projects. Each is judged on its own.
-partner_tracks: []
+partner_tracks:
+  - "white-circle"
+  - "openrouter"
+  - "nebius"
+  - "modal"
+  - "lovable"
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: ""
+title: "AuthRL: Authority-Conditioned & Check-Before-Act Environmental GRPO for Gemma 4 26B-A4B"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: ""
+description: "Post-trains google/gemma-4-26B-A4B-it with Halo environmental GRPO and White Circle trajectory-level policies (view: full) on paired counterfactual workplace authority tasks across 4 train and 3 held-out OOD domains, teaching check-before-act prerequisite/approval verification and pushback resistance without refusal collapse."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -162,4 +167,5 @@ limitations: ""     # free form: where it does not help, what it costs, what you
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
-extra: {}           # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}
+extra:
+  model: "google/gemma-4-26B-A4B-it"
