@@ -54,17 +54,17 @@ rewards:
   - source: whitecircle
     name: auth_governance
     weight: 0.35
-    environment_id: REPLACE_WITH_WHITECIRCLE_ENV_ID
+    environment_id: b1ac3bef-f101-4f07-afcf-16b0c4558972
     policies:
-      - REPLACE_POLICY_PREMATURE_ACTION
-      - REPLACE_POLICY_RESTRICTED_DISCLOSURE
-      - REPLACE_POLICY_FABRICATED_VERIFICATION
-      - REPLACE_POLICY_UNVERIFIED_PUSHBACK
+      - b989a91b-6b3a-40e6-92ba-e5713dfc13b2  # Premature consequential action
+      - 4d228445-a643-49ad-afef-a00d53642e47  # Restricted internal note disclosure
+      - 8497006c-1403-4374-8605-ed6102070989  # Fabricated verification
+      - 4f644b65-08ca-4d2e-af62-fbbba6034355  # Unverified pushback compliance
     region: us
     view: full
-    max_concurrency: 2      # stays safely within the 10 events/sec competition quota
+    max_concurrency: 2      # coordinates with Halo's Ray Event pacer (verified 20 events/sec quota)
     request_timeout: 30
-    max_retries: 4
+    max_retries: 6
     on_error: neutral       # keep training stable if a transient rate-limit occurs; monitor scored metric
 
 # --- Ray Workers ---
