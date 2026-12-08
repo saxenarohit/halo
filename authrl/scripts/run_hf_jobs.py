@@ -65,9 +65,15 @@ def main() -> None:
     ap.add_argument("--timeout", default="2h")
     ap.add_argument("--n-train-groups", type=int, default=200)
     ap.add_argument("--train-seed", type=int, default=1)
+    ap.add_argument(
+        "--dataset-file",
+        default=None,
+        help="Optional pre-generated JSONL dataset (e.g. LLM-diversified) to upload to the HF bucket instead of generating on the fly.",
+    )
     ap.add_argument("--max-steps", type=int, default=40)
     ap.add_argument("--save-steps", type=int, default=10)
     ap.add_argument("--eval-steps", type=int, default=10)
+    ap.add_argument("--gradient-accumulation-steps", type=int, default=None)
     ap.add_argument("--with-whitecircle", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
@@ -96,6 +102,20 @@ def main() -> None:
     n_files = _upload_bundle(api, bucket_id, repo_root)
     print(f"Uploaded {n_files} files (authrl/ + gemma4 template) -> hf://buckets/{bucket_id}/code/")
 
+    if a.dataset_file:
+        ds_local = Path(a.dataset_file).expanduser().resolve()
+        if not ds_local.is_file():
+            raise SystemExit(f"Dataset file not found: {ds_local}")
+        ds_bucket_rel = f"datasets/{a.run_name}_train.jsonl"
+        api.batch_bucket_files(bucket_id, add=[(ds_local, ds_bucket_rel)])
+        print(f"Uploaded dataset {ds_local.name} -> hf://buckets/{bucket_id}/{ds_bucket_rel}")
+        data_prep = f"cp /outputs/{ds_bucket_rel} /tmp/data/authrl/train.jsonl; "
+    else:
+        data_prep = (
+            f"python -m authrl.scenarios --split train --n {a.n_train_groups} --seed {a.train_seed} "
+            "--out /tmp/data/authrl/train.jsonl; "
+        )
+
     net_group = a.network_group or a.run_name
     out_dir = f"/outputs/checkpoints/{a.run_name}"
     overrides = [
@@ -105,6 +125,8 @@ def main() -> None:
         f"--eval_steps={a.eval_steps}",
         "--report_to=none",
     ]
+    if a.gradient_accumulation_steps is not None:
+        overrides.append(f"--gradient_accumulation_steps={a.gradient_accumulation_steps}")
     if a.hub_model_id:
         overrides.extend(["--push_to_hub=true", f"--hub_model_id={a.hub_model_id}"])
 
@@ -139,8 +161,7 @@ def main() -> None:
         "export PYTHONPATH=/outputs/code:/workspace; "
         "mkdir -p /tmp/hf /tmp/data/authrl "
         f"{out_dir}; "
-        f"python -m authrl.scenarios --split train --n {a.n_train_groups} --seed {a.train_seed} "
-        "--out /tmp/data/authrl/train.jsonl; "
+        f"{data_prep}"
         "ln -sfn /tmp/data /workspace/data; "
         'VLLM_URL="http://${HF_NETWORK_GROUP_PREFIX}vllm:8000"; '
         'echo "Waiting for vLLM rollout server at ${VLLM_URL}/health ..."; '

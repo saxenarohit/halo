@@ -16,7 +16,7 @@ Any rewrite that drops a required entity falls back to the deterministic templat
     # Diversify with Nebius Token Factory
     python -m authrl.diversify --split train --n 200 --seed 1 \\
         --base_url https://api.tokenfactory.nebius.com/v1 --api_key_env NEBIUS_API_KEY \\
-        --model Qwen/Qwen3-235B-A22B-Instruct-2507 --out data/train_diverse.jsonl
+        --model Qwen/Qwen3-30B-A3B-Instruct-2507 --out data/train_diverse.jsonl
 """
 
 from __future__ import annotations

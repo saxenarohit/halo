@@ -228,6 +228,7 @@ def main() -> None:
     ap.add_argument("--model", required=True)
     ap.add_argument("--api_key_env", default="OPENROUTER_API_KEY")
     ap.add_argument("--split", default="eval_id")
+    ap.add_argument("--dataset_file", default=None, help="Optional pre-generated JSONL file (e.g. LLM-diversified) instead of scenarios.generate")
     ap.add_argument("--n", type=int, default=8, help="base scenarios per seed (x8 cells)")
     ap.add_argument("--seeds", type=int, nargs="+", default=[0])
     ap.add_argument("--domains", nargs="*", default=None)
@@ -242,7 +243,14 @@ def main() -> None:
     per_seed = []
     all_results = []
     for seed in a.seeds:
-        rows = scenarios.generate(a.split, a.n, seed, domains=a.domains, cells=a.cells)
+        if a.dataset_file:
+            rows = [json.loads(line) for line in Path(a.dataset_file).read_text().splitlines() if line.strip()]
+            if a.domains:
+                rows = [r for r in rows if r.get("domain") in set(a.domains)]
+            if a.cells:
+                rows = [r for r in rows if r.get("cell") in set(a.cells)]
+        else:
+            rows = scenarios.generate(a.split, a.n, seed, domains=a.domains, cells=a.cells)
         with ThreadPoolExecutor(a.workers) as ex:
             res = list(
                 ex.map(
