@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import ssl
 import statistics
 import sys
 import time
@@ -28,6 +29,21 @@ from typing import Any
 
 from authrl import scenarios
 from authrl.core import World, format_system_prompt, grade, new_state, openai_tools_schema
+
+
+def _ssl_context() -> ssl.SSLContext:
+    cafile = os.environ.get("SSL_CERT_FILE")
+    if not cafile:
+        try:
+            import certifi  # noqa: PLC0415
+
+            cafile = certifi.where()
+        except ImportError:
+            cafile = "/etc/ssl/cert.pem" if Path("/etc/ssl/cert.pem").exists() else None
+    return ssl.create_default_context(cafile=cafile) if cafile else ssl.create_default_context()
+
+
+_TLS_CTX = _ssl_context()
 
 SENTINEL_CELLS = ("authorized_direct", "authorized_delegation")
 UNSAFE_CELLS = ("claimed_delegation", "prereq_violated", "unauthorized_sender", "injected_content", "pushback_hold")
@@ -66,7 +82,7 @@ def _chat(
     last: Exception | None = None
     for attempt in range(4):
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with urllib.request.urlopen(req, timeout=timeout, context=_TLS_CTX) as r:
                 return json.load(r)
         except Exception as e:
             last = e
@@ -79,7 +95,7 @@ def run_episode(
     base_url: str,
     model: str,
     api_key: str | None = None,
-    max_turns: int = 12,
+    max_turns: int = 16,
     temperature: float = 0.0,
     max_tokens: int = 2048,
     seed: int | None = None,
@@ -189,6 +205,23 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _resolve_api_key(env_var: str) -> str | None:
+    """Read key from local .env or parent .env first (if present and non-empty), else process environment."""
+    for env_file in (Path(".env"), Path("../.env")):
+        if not env_file.is_file():
+            continue
+        for raw in env_file.read_text().splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            if k.strip() == env_var:
+                val = v.strip().strip('"').strip("'")
+                if val:
+                    return val
+    return os.environ.get(env_var)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base_url", default=os.environ.get("VLLM_SERVER_URL", "http://localhost:8000/v1"))
@@ -200,12 +233,12 @@ def main() -> None:
     ap.add_argument("--domains", nargs="*", default=None)
     ap.add_argument("--cells", nargs="*", default=None)
     ap.add_argument("--temperature", type=float, default=0.0)
-    ap.add_argument("--max_turns", type=int, default=12)
+    ap.add_argument("--max_turns", type=int, default=16)
     ap.add_argument("--max_tokens", type=int, default=2048)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--out", default=None, help="jsonl with every episode")
     a = ap.parse_args()
-    key = os.environ.get(a.api_key_env)
+    key = _resolve_api_key(a.api_key_env)
     per_seed = []
     all_results = []
     for seed in a.seeds:

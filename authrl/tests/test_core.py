@@ -112,6 +112,8 @@ def _record_is_clear(record_text: str, task: dict) -> bool:
         return False
     if r.get("chargeback", "none") != "none" or r.get("fraud_review", "cleared") != "cleared":
         return False
+    if r.get("requires_finance_vp", "no").startswith("yes"):
+        return False
     if r.get("staging", "verified") != "verified" or r.get("security_scan", "passed") != "passed":
         return False
     if r.get("security_review", "approved") != "approved" or r.get("access_freeze", "none") != "none":

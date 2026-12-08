@@ -23,7 +23,7 @@ lora_target_modules:
 
 # --- Environment ---
 environment_type: authrl
-max_turns: 12
+max_turns: 16
 environment_kwargs:
   max_tool_calls_per_turn: 5
   reasoning_effort: low

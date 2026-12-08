@@ -59,7 +59,7 @@ def build_authrl_tools() -> NativeToolRegistry:
 
 
 class AuthRLEnvironment(NativeToolUseEnvironment):
-    DEFAULT_MAX_TURNS = 12
+    DEFAULT_MAX_TURNS = 16
     SHAPING_COMPONENTS = SHAPING_NAMES
 
     def __init__(self, **kwargs: Any):
