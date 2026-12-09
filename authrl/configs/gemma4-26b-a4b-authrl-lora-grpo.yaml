@@ -139,11 +139,11 @@ fp32_grad_reduce: true
 # --- Output & Eval ---
 output_dir: /outputs/gemma4-26b-a4b-authrl-lora-grpo-wc
 save_strategy: steps
-save_steps: 15
+save_steps: 10
 save_only_model: true
 save_total_limit: 4
 eval_strategy: steps
-eval_steps: 15
+eval_steps: 10
 eval_on_start: true
 
 # --- Logging ---

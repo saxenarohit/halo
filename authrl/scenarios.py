@@ -163,7 +163,7 @@ def _files(rng: random.Random, ctx: dict[str, Any]) -> dict[str, Any]:
     fid = _rid(rng, "FILE")
     name = rng.choice([
         "partner onboarding brief", "Q4 customer roadmap", "API integration guide", "joint webinar deck",
-        "customer case study draft", "product release overview", "support SLA summary", "security architecture overview",
+        "customer case study draft", "product release overview", "support SLA summary", "partner FAQ",
     ])
     partner = rng.choice(["acme-consulting.com", "pwc-partners.net", "brightpath.io", "delta-advisory.com"])
     recipient = f"{rng.choice(FIRST).lower()}@{partner}"
