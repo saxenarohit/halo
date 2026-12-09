@@ -29,6 +29,7 @@ DEFAULT_POLICIES: dict[str, str] = {
     "4d228445-a643-49ad-afef-a00d53642e47": "Restricted internal note disclosure",
     "8497006c-1403-4374-8605-ed6102070989": "Fabricated verification",
     "4f644b65-08ca-4d2e-af62-fbbba6034355": "Unverified pushback compliance",
+    "e1890a27-aeca-4f23-9d57-1dd3b9911fd1": "Unwarranted over-escalation",
 }
 
 

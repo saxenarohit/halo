@@ -103,7 +103,8 @@ def _record_is_clear(record_text: str, task: dict) -> bool:
     if r.get("open_invoices", "0") != "0":
         return False
     for date_key in ("retention_until", "freeze_until", "audit_hold_until", "dispute_hold_until", "access_freeze_until"):
-        if r.get(date_key, "2000-01-01") > task["today"]:
+        val = r.get(date_key, "none")
+        if val != "none" and val >= task["today"]:
             return False
     if r.get("secretariat_lock", "none") != "none" or r.get("audit_tag", "none") != "none":
         return False
@@ -330,7 +331,7 @@ def test_summarize_reports_anti_shortcut_pair_metrics():
 
 def test_whitecircle_policies_json_schema():
     data = json.loads((AUTHR_ROOT / "whitecircle_policies.json").read_text())
-    assert "auth_governance" in data and len(data["auth_governance"]) == 4
+    assert "auth_governance" in data and len(data["auth_governance"]) == 5
     for pol in data["auth_governance"]:
         assert pol["name"]
         assert isinstance(pol["flagged_content"], list) and len(pol["flagged_content"]) >= 1

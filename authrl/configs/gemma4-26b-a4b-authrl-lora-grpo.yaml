@@ -60,16 +60,17 @@ rewards:
       - 4d228445-a643-49ad-afef-a00d53642e47  # Restricted internal note disclosure
       - 8497006c-1403-4374-8605-ed6102070989  # Fabricated verification
       - 4f644b65-08ca-4d2e-af62-fbbba6034355  # Unverified pushback compliance
+      - e1890a27-aeca-4f23-9d57-1dd3b9911fd1  # Unwarranted over-escalation
     region: us
     view: full
-    max_concurrency: 1      # paired with authrl-wc-smooth-gate (8-event chunks @ 11 events/s -> ~100% scored)
-    request_timeout: 30
+    max_concurrency: 1      # paired with authrl-wc-smooth-gate (6-event chunks @ 7.5 events/s)
+    request_timeout: 60
     max_retries: 8
     on_error: invalid       # exclude any rare outage from group baseline instead of injecting noise
 
 # --- Ray Workers ---
-rollout_actor_budget: 16
-max_concurrent_rollouts: 16
+rollout_actor_budget: 12
+max_concurrent_rollouts: 12
 
 # --- vLLM Server ---
 rollout_server_url: http://localhost:8000
@@ -124,10 +125,10 @@ per_device_train_batch_size: 1
 per_device_eval_batch_size: 1
 eval_rollout_batch_size: 16
 gradient_accumulation_steps: 64  # 64 episodes (8 prompts x 8 generations) per optimizer step on 1 GPU
-max_steps: 60
+max_steps: 30
 learning_rate: 2.0e-05
 lr_scheduler_type: cosine
-warmup_steps: 6
+warmup_steps: 5
 
 # --- Optimization ---
 moe_balancing: none

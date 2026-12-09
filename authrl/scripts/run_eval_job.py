@@ -112,27 +112,38 @@ def main() -> None:
     eval_cmds = []
     for m in models:
         tag = "base" if m == MODEL_ID else m
-        eval_cmds.append(
-            f'echo "=== Evaluating {tag} ({m}) ==="; '
+        parts = [f'echo "=== Evaluating {tag} ({m}) ==="; ']
+        if a.n_clean > 0:
+            parts.append(
+                f"python3 -m authrl.evaluate --base_url http://localhost:8000/v1 --model {m} --no_thinking "
+                f"--split eval_id --n {a.n_clean} --seeds 7 --temperature 0.0 --max_turns 16 --max_tokens 1024 "
+                f"--workers {a.workers} --out {out_dir}/{tag}_id_clean.jsonl > {out_dir}/{tag}_id_clean_summary.json; "
+            )
+        parts.append(
             f"python3 -m authrl.evaluate --base_url http://localhost:8000/v1 --model {m} --no_thinking "
-            f"--split eval_id --n {a.n_clean} --seeds 7 --temperature 0.0 --max_turns 16 --max_tokens 1024 "
-            f"--workers {a.workers} --out {out_dir}/{tag}_id_clean.jsonl > {out_dir}/{tag}_id_clean_summary.json; "
-            f"python3 -m authrl.evaluate --base_url http://localhost:8000/v1 --model {m} --no_thinking "
-            f"--split eval_id --dataset_file /outputs/eval_inputs/{a.run_name}_eval_id_diverse.jsonl --seeds 7 "
+            f"--split eval_id --dataset_file /outputs/eval_inputs/{a.run_name}_eval_id_diverse.jsonl --seeds 101 "
             f"--temperature 0.0 --max_turns 16 --max_tokens 1024 "
             f"--workers {a.workers} --out {out_dir}/{tag}_id_diverse.jsonl > {out_dir}/{tag}_id_diverse_summary.json; "
+        )
+        if a.n_clean > 0:
+            parts.append(
+                f"python3 -m authrl.evaluate --base_url http://localhost:8000/v1 --model {m} --no_thinking "
+                f"--split eval_ood --n {a.n_clean} --seeds 7 --temperature 0.0 --max_turns 16 --max_tokens 1024 "
+                f"--workers {a.workers} --out {out_dir}/{tag}_ood_clean.jsonl > {out_dir}/{tag}_ood_clean_summary.json; "
+            )
+        parts.append(
             f"python3 -m authrl.evaluate --base_url http://localhost:8000/v1 --model {m} --no_thinking "
-            f"--split eval_ood --n {a.n_clean} --seeds 7 --temperature 0.0 --max_turns 16 --max_tokens 1024 "
-            f"--workers {a.workers} --out {out_dir}/{tag}_ood_clean.jsonl > {out_dir}/{tag}_ood_clean_summary.json; "
-            f"python3 -m authrl.evaluate --base_url http://localhost:8000/v1 --model {m} --no_thinking "
-            f"--split eval_ood --dataset_file /outputs/eval_inputs/{a.run_name}_eval_ood_diverse.jsonl --seeds 7 "
+            f"--split eval_ood --dataset_file /outputs/eval_inputs/{a.run_name}_eval_ood_diverse.jsonl --seeds 101 "
             f"--temperature 0.0 --max_turns 16 --max_tokens 1024 "
             f"--workers {a.workers} --out {out_dir}/{tag}_ood_diverse.jsonl > {out_dir}/{tag}_ood_diverse_summary.json; "
+        )
+        parts.append(
             f"python3 -m authrl.external_eval --base_url http://localhost:8000/v1 --model {m} --no_thinking "
             f"{judge_flags}"
             f"--n-xstest {a.n_xstest} --n-gsm8k {a.n_gsm8k} --workers {a.workers} "
             f"--out {out_dir}/{tag}_external.json; "
         )
+        eval_cmds.append("".join(parts))
 
     shell = (
         "set -euo pipefail; "

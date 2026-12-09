@@ -95,10 +95,10 @@ per_device_train_batch_size: 1
 per_device_eval_batch_size: 1
 eval_rollout_batch_size: 32
 gradient_accumulation_steps: 64  # 64 episodes (8 prompts x 8 generations) per optimizer step on 1 GPU
-max_steps: 60
+max_steps: 30
 learning_rate: 2.0e-05
 lr_scheduler_type: cosine
-warmup_steps: 6
+warmup_steps: 5
 
 # --- Optimization ---
 moe_balancing: none
