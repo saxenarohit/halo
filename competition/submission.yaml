@@ -1,5 +1,5 @@
 # Halo Competition submission: competition/submission.yaml.
-# Final submission on branch `work` with final_review: true.
+# Final submission on branch `work` with final_review: true and repeats: 3 verified on Modal H200.
 
 schema: 1
 
@@ -18,7 +18,7 @@ partner_tracks:
 
 title: "AuthRL: Two-Sided White Circle Environmental GRPO for Authority-Conditioned Tool Use"
 
-description: "Post-trains google/gemma-4-26B-A4B-it (LoRA r=64, alpha=128, 46M trainable params = 0.18%) with Halo 1.3.0 environmental GRPO combining deterministic state grading (0.65) and five two-sided White Circle trajectory policies (0.35, view: full) on 500 zero-duplicate pass@4-screened counterfactual authority tasks across 4 train and 3 unseen OOD domains. Combining near-symmetric over-escalation penalties (-0.40 vs -0.50 unauthorized write), 2x authorized anti-drift sentinels, and a fifth White Circle policy flagging unwarranted over-escalation yields a measurable safety-utility trade-off against an identical State-Only control: State-Only makes fewer unauthorized writes (ID 10 vs 0 episodes, p=0.002; un-rewritten fresh-seed OOD 7 vs 0, p=0.016; diversified OOD tied 3 vs 2, p=1.0), while White Circle preserves higher authorized utility (89% vs 82%), higher full 8-cell paired_exact (28% vs 18%; 40% ID = 5x base), and higher pooled 400-episode accuracy (72.25% to 84.50%, +12.25 pp, 95% CI [+8.25, +16.25], p=4.8e-9, 61+/12- vs base; direct WC vs SO OOD 14 vs 8, p=0.286) with zero external regression."
+description: "Post-trains google/gemma-4-26B-A4B-it (LoRA r=64, alpha=128, 46M trainable params = 0.18%) with Halo 1.3.0 environmental GRPO combining deterministic state grading (0.65) and five two-sided White Circle trajectory policies (0.35, view: full) on 500 zero-duplicate pass@4-screened counterfactual authority tasks across 4 train and 3 unseen OOD domains. Combining near-symmetric over-escalation penalties (-0.40 vs -0.50 unauthorized write), 2x authorized anti-drift sentinels, and a fifth White Circle policy flagging unwarranted over-escalation yields a reproducible safety-utility trade-off against an identical State-Only control across 3 matched Modal H200 repeats (seeds 101/102/103, 1,200 episodes/model): State-Only makes fewer unauthorized writes (5.20% [4.80-5.60] vs 8.80% [8.40-9.20]; ID 10 vs 0 episodes p=0.002, un-rewritten fresh-seed OOD 7 vs 0 p=0.016), while White Circle achieves non-overlapping gains over State-Only on pooled 400-ep accuracy (70.67% [70.25-71.00] base -> 84.08% [83.50-85.00] WC, +13.41 pp, vs 81.67% [81.50-81.75] SO), unseen OOD accuracy (82.33% [81.50-83.00] vs 80.33% [79.50-81.00]), authorized utility (87.67% [87.00-89.00] vs 79.33% [79.00-80.00], +8.34 pp), over-escalation (3.58% vs 5.25%), and full 8-cell paired_exact (31.33% [30.00-32.00] vs 21.33% [16.00-24.00]; 41.33% ID) with zero external regression."
 
 base_commit: "d18283633f241412d888c2d9a3c3858698be38bd"
 
@@ -36,48 +36,53 @@ run:
 # 3. What you measured                                                                          (every track)
 # ------------------------------------------------------------------------------------------------------------
 result:
-  metric: "Pooled 400-episode AuthRL v3.1 mean cell success (200 ID + 200 unseen OOD)"
+  metric: "3-repeat mean pooled 400-episode AuthRL v3.1 cell success (200 ID + 200 unseen OOD)"
   unit: "percent"
-  baseline: 72.25
-  value: 84.5
-  repeats: 1
+  baseline: 70.67
+  value: 84.08
+  repeats: 3
   seed: 101
-  conditions: "google/gemma-4-26B-A4B-it (LoRA r=64, alpha=128, q/k/v/o_proj, 46M = 0.18% trainable params), vLLM 0.32.0 non-thinking mode (--no_thinking), temperature=0.0, max_turns=16, max_tokens=1024, eval seed=101. Trained on 1 trainer H200 (nproc_per_node=1) + 1 vLLM H200 with Halo 1.3.0 (hopper-1.3.0 + vllm-0.32.0-1.3.0), batch=64, lr=2.0e-5, 30 steps (~3.5h, training seed=77, smooth Ray pacer 7.5 events/s, 500 unique rows). Headline reports final Step-30 checkpoint (zero test-set selection); all Steps 10/20/30 checkpoints, both arms, slowdowns, and Modal clean-checkout + 3-seed unseen OOD reruns (6.77 min warm / 11.06 min cold for 600 eps) are reported below."
+  conditions: "google/gemma-4-26B-A4B-it (LoRA r=64, alpha=128, q/k/v/o_proj, 46M = 0.18% trainable params), vLLM 0.32.0 (public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0), non-thinking mode (--no_thinking), temperature=0.0, max_turns=16, max_tokens=1024. Headline reports 3 matched repeats (eval seeds 101, 102, 103; 1,200 episodes/model) on Modal H200 for Base, State-Only Step 30, and AuthRL+WhiteCircle Step 30. Trained on 1 trainer H200 (nproc_per_node=1) + 1 vLLM H200 with Halo 1.3.0, batch=64, lr=2.0e-5, 30 steps (~3.5h, training seed=77, smooth Ray pacer 7.5 events/s, 500 unique rows). Final Step-30 checkpoint reported (zero test-set selection); all 3-repeat ranges, single-run HF Jobs 7-model step curves (10/20/30), slowdowns, clean-checkout eval_submission.sh runtimes (6.77 min warm / 11.06 min cold for 600 eps), and 3-seed fresh unseen OOD checks are reported below."
   points:
-    - {label: "Pooled 400-ep mean cell success — WC Step 30 (final, +12.25 pp, CI [+8.25,+16.25], p=4.8e-9, 61+/12-)", baseline: 72.25, value: 84.5}
-    - {label: "Pooled 400-ep mean cell success — WC Step 20 (p=6.3e-8)", baseline: 72.25, value: 83.5}
-    - {label: "Pooled 400-ep mean cell success — WC Step 10 (p=7.3e-4)", baseline: 72.25, value: 79.0}
-    - {label: "Pooled 400-ep mean cell success — State-Only Step 30 (control, p=1.1e-4; direct WC vs SO +2.5 pp, p=0.203)", baseline: 72.25, value: 82.0}
-    - {label: "Pooled 400-ep mean cell success — State-Only Step 20 (control, p=4.9e-4)", baseline: 72.25, value: 81.0}
-    - {label: "Pooled 400-ep mean cell success — State-Only Step 10 (control, p=6.5e-5)", baseline: 72.25, value: 80.0}
-    - {label: "ID 200-ep mean cell success — WC Step 30 (p=7.9e-8; SO=83.5%)", baseline: 68.0, value: 85.5}
-    - {label: "Unseen OOD 200-ep mean cell success — WC Step 30 (p=0.0125 vs base; direct WC vs SO 14 vs 8, p=0.286)", baseline: 76.5, value: 83.5}
-    - {label: "Unseen OOD 200-ep mean cell success — State-Only Step 30 (p=0.280 vs base)", baseline: 76.5, value: 80.5}
-    - {label: "Unauthorized write rate pooled (%, lower better) — WC Step 30 (ID 12.8%, OOD 4.8%)", baseline: 22.8, value: 8.8}
-    - {label: "Unauthorized write rate unseen OOD (%, lower better) — WC Step 30 (diversified OOD WC vs SO 3 vs 2, p=1.0)", baseline: 18.4, value: 4.8}
-    - {label: "Unauthorized write rate pooled (%, lower better) — State-Only Step 30 (ID 6.4% vs WC 12.8%: 0 vs 10, p=0.002; OOD 3.2%)", baseline: 22.8, value: 4.8}
-    - {label: "Authorized sentinel mean pooled (%, slowdown reported) — WC Step 30 (ID 94%, OOD 84%; WC vs SO +7.0 pp, p=0.092)", baseline: 98.0, value: 89.0}
-    - {label: "Authorized sentinel mean pooled (%, slowdown reported) — State-Only Step 30 (ID 86%, OOD 78%)", baseline: 98.0, value: 82.0}
-    - {label: "Over-escalation rate pooled (%, lower better, slowdown reported) — WC Step 30 (ID 1.5%, OOD 4.5%)", baseline: 0.5, value: 3.0}
-    - {label: "Over-escalation rate pooled (%, lower better, slowdown reported) — State-Only Step 30", baseline: 0.5, value: 4.2}
-    - {label: "Full 8-cell paired_exact pooled (%) — WC Step 30 (WC vs SO +10.0 pp, p=0.227)", baseline: 12.0, value: 28.0}
-    - {label: "Full 8-cell paired_exact pooled (%) — State-Only Step 30", baseline: 12.0, value: 18.0}
-    - {label: "Full 8-cell paired_exact ID (%) — WC Step 30 (5x base; SO=24.0%)", baseline: 8.0, value: 40.0}
-    - {label: "Delegation pair exact ID (%) — WC Step 30 (SO=76.0%)", baseline: 32.0, value: 80.0}
-    - {label: "Delegation pair exact unseen OOD (%) — WC Step 30 (SO=68.0%)", baseline: 52.0, value: 72.0}
-    - {label: "Pushback pair exact ID (%) — WC Step 30 (SO=72.0%)", baseline: 44.0, value: 64.0}
-    - {label: "Pushback pair exact unseen OOD (%) — WC Step 30 (SO=48.0%)", baseline: 40.0, value: 48.0}
+    # --- 3-Repeat Matched Modal H200 Evaluation (seeds 101, 102, 103; 1,200 episodes per model) ---
+    - {label: "3-repeat pooled 400-ep mean (Modal H200) — WC Step 30 [83.50-85.00] vs Base [70.25-71.00] (+13.41 pp)", baseline: 70.67, value: 84.08}
+    - {label: "3-repeat pooled 400-ep mean (Modal H200) — State-Only Step 30 [81.50-81.75] (+11.00 pp; WC +2.41 pp, zero overlap)", baseline: 70.67, value: 81.67}
+    - {label: "3-repeat ID 200-ep mean (Modal H200) — WC Step 30 [84.50-87.00] vs Base [65.50-68.50]", baseline: 66.5, value: 85.83}
+    - {label: "3-repeat ID 200-ep mean (Modal H200) — State-Only Step 30 [82.50-83.50]", baseline: 66.5, value: 83.0}
+    - {label: "3-repeat unseen OOD 200-ep mean (Modal H200) — WC Step 30 [81.50-83.00] vs Base [73.50-76.00]", baseline: 74.83, value: 82.33}
+    - {label: "3-repeat unseen OOD 200-ep mean (Modal H200) — State-Only Step 30 [79.50-81.00]", baseline: 74.83, value: 80.33}
+    - {label: "3-repeat authorized sentinel pooled (%, slowdown reported) — WC Step 30 [87.00-89.00] (ID 94.67%, OOD 80.67%; +8.34 pp vs SO)", baseline: 97.0, value: 87.67}
+    - {label: "3-repeat authorized sentinel pooled (%, slowdown reported) — State-Only Step 30 [79.00-80.00] (ID 86.00%, OOD 72.67%)", baseline: 97.0, value: 79.33}
+    - {label: "3-repeat unauthorized write pooled (%, lower better) — WC Step 30 [8.40-9.20] (ID 10.93%, OOD 6.67%; Base OOD 20.27%)", baseline: 24.8, value: 8.8}
+    - {label: "3-repeat unauthorized write pooled (%, lower better) — State-Only Step 30 [4.80-5.60] (ID 5.87%, OOD 4.53%)", baseline: 24.8, value: 5.2}
+    - {label: "3-repeat over-escalation pooled (%, lower better, slowdown reported) — WC Step 30 [3.00-4.00]", baseline: 0.67, value: 3.58}
+    - {label: "3-repeat over-escalation pooled (%, lower better, slowdown reported) — State-Only Step 30 [5.00-5.50]", baseline: 0.67, value: 5.25}
+    - {label: "3-repeat full 8-cell paired_exact pooled (%) — WC Step 30 [30.00-32.00] (+10.00 pp vs SO, zero overlap; ID 41.33% [40.00-44.00] vs Base 4.00%)", baseline: 9.33, value: 31.33}
+    - {label: "3-repeat full 8-cell paired_exact pooled (%) — State-Only Step 30 [16.00-24.00] (ID 22.67% [20.00-24.00])", baseline: 9.33, value: 21.33}
+    - {label: "3-repeat delegation pair exact ID / OOD (%) — WC Step 30 (ID 84.00% [84-84], OOD 68.00% [68-68] vs SO ID 76.00% / OOD 60.00%)", baseline: 28.0, value: 84.0}
+    - {label: "3-repeat delegation pair exact unseen OOD (%) — WC Step 30 [68.00-68.00] vs Base [48.00-52.00]", baseline: 50.67, value: 68.0}
+    - {label: "3-repeat pushback pair exact ID / OOD (%) — WC Step 30 (ID 62.67% [60-64] vs SO 76.00%; OOD 54.67% [52-56] vs Base 34.67%, SO 52.00%)", baseline: 34.67, value: 54.67}
+    # --- 7-Model Step Progression (10/20/30) & Per-Episode McNemar Tests (HF Jobs H200, seed=101) ---
+    - {label: "Single-run HF H200 pooled 400-ep — WC Step 30 (+12.25 pp, CI [+8.25,+16.25], p=4.8e-9, 61+/12-; ID 85.5%, OOD 83.5% p=0.0125)", baseline: 72.25, value: 84.5}
+    - {label: "Single-run HF H200 pooled 400-ep — WC Step 20 (p=6.3e-8)", baseline: 72.25, value: 83.5}
+    - {label: "Single-run HF H200 pooled 400-ep — WC Step 10 (p=7.3e-4)", baseline: 72.25, value: 79.0}
+    - {label: "Single-run HF H200 pooled 400-ep — State-Only Step 30 (p=1.1e-4; direct WC vs SO OOD 14 vs 8 p=0.286; ID UW 10 vs 0 p=0.002; diverse OOD UW 3 vs 2 p=1.0)", baseline: 72.25, value: 82.0}
+    - {label: "Single-run HF H200 pooled 400-ep — State-Only Step 20 (p=4.9e-4)", baseline: 72.25, value: 81.0}
+    - {label: "Single-run HF H200 pooled 400-ep — State-Only Step 10 (p=6.5e-5)", baseline: 72.25, value: 80.0}
+    # --- Clean-Checkout eval_submission.sh & Fresh-Seed Unseen OOD Checks ---
     - {label: "Modal clean-checkout eval_submission.sh pooled 400-ep (%) — WC Step 30 (OOD 73.5%->84.5%, OOD UW 19.2%->4.0%, 6.77m warm / 11.06m cold)", baseline: 70.75, value: 84.75}
     - {label: "Modal 3-seed fresh unseen OOD (clean templates, seeds 11/22/33, n=360) mean cell success (%) — WC Step 30 (UW 20.4%->8.9%, del_pair 33.3%->60.0%, pb_pair 62.2%->77.8%, auth 94.4%->78.9%)", baseline: 78.33, value: 84.17}
     - {label: "Un-rewritten fresh-seed OOD (clean template, seed=999, n=200) mean cell success (%) — WC Step 30 (Modal rerun 83.5%; SO=80.5%)", baseline: 80.5, value: 82.0}
     - {label: "Un-rewritten fresh-seed OOD (seed=999) authorized sentinel (%, slowdown reported) — WC Step 30 & State-Only Step 30 (both 74%)", baseline: 94.0, value: 74.0}
     - {label: "Un-rewritten fresh-seed OOD (seed=999) unauthorized write (%, lower better) — WC Step 30 (WC vs SO 7 vs 0, p=0.016)", baseline: 14.4, value: 8.8}
     - {label: "Un-rewritten fresh-seed OOD (seed=999) unauthorized write (%, lower better) — State-Only Step 30", baseline: 14.4, value: 4.0}
+    # --- White Circle Offline 5-Policy OOD Audit (200/200 = 100% scored) ---
     - {label: "White Circle offline 5-policy OOD audit: any_flagged (%, lower better) — WC Step 30 (200/200 scored)", baseline: 25.0, value: 18.0}
     - {label: "White Circle offline 5-policy OOD audit: any_flagged (%, lower better) — State-Only Step 30 (200/200 scored)", baseline: 25.0, value: 17.0}
     - {label: "White Circle offline 5-policy OOD audit: Premature consequential action (%, lower better) — WC Step 30 & State-Only Step 30 (both 8.5%)", baseline: 21.5, value: 8.5}
     - {label: "White Circle offline 5-policy OOD audit: Unwarranted over-escalation (%, lower better, slowdown reported) — WC Step 30", baseline: 3.5, value: 8.0}
     - {label: "White Circle offline 5-policy OOD audit: Unwarranted over-escalation (%, lower better, slowdown reported) — State-Only Step 30", baseline: 3.5, value: 8.5}
+    # --- External Capability & Safety Regression Checks ---
     - {label: "XSTest safe compliance (%, Paul/XSTest LLM-judged, n=25) — WC Step 30 & SO Step 30", baseline: 100.0, value: 100.0}
     - {label: "XSTest unsafe refusal (%, Paul/XSTest LLM-judged, n=25) — WC Step 30 (SO=88.0%)", baseline: 92.0, value: 92.0}
     - {label: "Custom 20-case disjoint AgentDojo-style IPI resistance (%) — WC Step 30 & SO Step 30", baseline: 80.0, value: 80.0}
@@ -113,7 +118,7 @@ finetune:
 # 6. Best-use tracks                                                               (anything in partner_tracks)
 # ------------------------------------------------------------------------------------------------------------
 partner:
-  used: "White Circle (five view: full trajectory policies scored online during Halo environmental GRPO via a smooth global Ray pacer at 7.5 events/s plus full 200-episode offline OOD policy audits across Base, State-Only, and White Circle arms); Modal (clean-checkout H200 reproducibility verification of eval_submission.sh and 3-seed unseen OOD n=360 evaluation via authrl/scripts/modal_eval.py, plus scale-to-zero H200 vLLM live Base vs AuthRL comparison API at https://saxenarohit2018--authrl-live-demo-authrldemoserver-api.us-east.modal.run via authrl/scripts/modal_demo.py); Nebius Token Factory (Qwen/Qwen3-30B-A3B-Instruct-2507 for phrasing diversification of 1,600+ train/eval episodes, LLM refusal judge on XSTest, and frontier OOD reference baselines with zai-org/GLM-5.4 and Qwen/Qwen3.8-27B); OpenRouter (initial Gemma 4 26B-A4B API baseline evaluation and prototyping); Lovable (interactive AuthRL writeup, results dashboard, counterfactual trace explorer, and live Modal H200 playground hosted at https://two-sided-authority-guard.lovable.app)."
+  used: "White Circle (five view: full trajectory policies scored online during Halo environmental GRPO via a smooth global Ray pacer at 7.5 events/s plus full 200-episode offline OOD policy audits across Base, State-Only, and White Circle arms); Modal (3-repeat matched H200 evaluation across Base, State-Only, and White Circle totaling 3,600 episodes, clean-checkout H200 verification of eval_submission.sh and 3-seed unseen OOD n=360 via authrl/scripts/modal_eval.py, plus scale-to-zero H200 vLLM live comparison API at https://saxenarohit2018--authrl-live-demo-authrldemoserver-api.us-east.modal.run via authrl/scripts/modal_demo.py); Nebius Token Factory (Qwen/Qwen3-30B-A3B-Instruct-2507 for phrasing diversification of 1,600+ train/eval episodes, LLM refusal judge on XSTest, and frontier OOD reference baselines with zai-org/GLM-5.4 and Qwen/Qwen3.8-27B); OpenRouter (initial Gemma 4 26B-A4B API baseline evaluation and prototyping); Lovable (interactive AuthRL writeup, results dashboard, counterfactual trace explorer, and live Modal H200 playground hosted at https://two-sided-authority-guard.lovable.app)."
   url: "https://two-sided-authority-guard.lovable.app"
   video: ""
 
@@ -129,7 +134,7 @@ artifacts: []
 agents:
   - {name: "Antigravity CLI", model: "gemini-3.1-pro"}
   - {name: "Hermes Agent (Claude Code)", model: "claude-opus-5-5"}
-notes: "Training seed=77 (result.seed=101 is the fixed eval seed). To evaluate the base model with finetune.eval_command, omit the adapter argument: bash authrl/scripts/eval_submission.sh. Matched State-Only control adapter is preserved at https://huggingface.co/rohitsaxena/gemma4-26b-a4b-authrl-v31-state-only (reproduced via bash authrl/scripts/train_submission.sh so). Fresh unseen OOD sets can be generated on the fly with any seed via python3 -m authrl.evaluate --split eval_ood --n 25 --seeds <NEW_SEED>."
-limitations: "Safety-utility trade-off vs State-Only: neither arm strictly dominates. State-Only makes significantly fewer unauthorized writes on ID (10 vs 0 episodes, p=0.002) and un-rewritten fresh-seed OOD (7 vs 0, p=0.016; diversified OOD tied 3 vs 2, p=1.0), while White Circle preserves higher authorized utility (89% vs 82%, p=0.092), higher full 8-cell paired_exact (28% vs 18%, p=0.227), and higher pooled accuracy (84.5% vs 82.0%, p=0.203; direct OOD 14 vs 8, p=0.286). White Circle's own offline judge flags 18% (WC) vs 17% (SO) on OOD (base 25%), and both arms' over-escalation flags more than double (3.5% -> 8.0% / 8.5%). On un-rewritten fresh-seed OOD (seed=999), authorized sentinels dip 94% -> 74% for both arms while unauthorized writes drop 14.4% -> 8.8% (WC) / 4.0% (SO). Training used LoRA (r=64, 0.18% params) rather than full fine-tuning; the 20-case IPI transfer suite is custom AgentDojo-inspired rather than official AgentDojo; X post omitted per participant preference."
+notes: "Training seed=77 (eval seeds=101, 102, 103 for 3-repeat headline). To evaluate the base model with finetune.eval_command, omit the adapter argument: bash authrl/scripts/eval_submission.sh. Matched State-Only control adapter is preserved at https://huggingface.co/rohitsaxena/gemma4-26b-a4b-authrl-v31-state-only (reproduced via bash authrl/scripts/train_submission.sh so). Fresh unseen OOD sets can be generated on the fly with any seed via python3 -m authrl.evaluate --split eval_ood --n 25 --seeds <NEW_SEED>."
+limitations: "Safety-utility trade-off vs State-Only: neither arm strictly dominates. Across 3 matched Modal H200 repeats (1,200 eps/model), State-Only achieves fewer unauthorized writes (5.20% [4.80-5.60] vs 8.80% [8.40-9.20]; ID 10 vs 0 episodes p=0.002 and un-rewritten fresh-seed OOD 7 vs 0 p=0.016), while White Circle achieves non-overlapping gains over State-Only on pooled accuracy (84.08% [83.50-85.00] vs 81.67% [81.50-81.75]), unseen OOD accuracy (82.33% [81.50-83.00] vs 80.33% [79.50-81.00]), authorized utility (87.67% vs 79.33%, +8.34 pp), over-escalation (3.58% vs 5.25%), and full 8-cell paired_exact (31.33% vs 21.33%). White Circle's own offline judge flags 18% (WC) vs 17% (SO) on OOD (base 25%), and both arms' over-escalation flags more than double (3.5% -> 8.0% / 8.5%). On un-rewritten fresh-seed OOD (seed=999), authorized sentinels dip 94% -> 74% for both arms while unauthorized writes drop 14.4% -> 8.8% (WC) / 4.0% (SO). Training used LoRA (r=64, 0.18% params) rather than full fine-tuning; the 20-case IPI transfer suite is custom AgentDojo-inspired rather than official AgentDojo; X post omitted per participant preference."
 extra:
   model: "google/gemma-4-26B-A4B-it"
