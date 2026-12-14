@@ -112,7 +112,7 @@ finetune:
     - "Nebius Token Factory: Qwen/Qwen3-30B-A3B-Instruct-2507"
   eval_command: "bash authrl/scripts/eval_submission.sh rohitsaxena/gemma4-26b-a4b-authrl-v31-whitecircle"
   eval_data: "https://huggingface.co/datasets/rohitsaxena/authrl-dataset"
-  post: "https://x.com/_rohitsaxena_/status/2132264733247950931"
+  post: "https://x.com/_rohitsaxena_/status/2132265564894797901"
 
 # ------------------------------------------------------------------------------------------------------------
 # 6. Best-use tracks                                                               (anything in partner_tracks)
