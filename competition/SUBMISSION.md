@@ -42,7 +42,7 @@ Nothing (third-party models and benchmarks — `google/gemma-4-26B-A4B-it`, `Qwe
 
 ## Limits
 
-Neither Step-30 arm dominates: State-Only reduces unauthorized writes further (`5.20%` vs `8.80%`; ID `p=0.002`, un-rewritten `seed=999` `p=0.016`), while White Circle retains higher authorized utility (`+8.34 pp`), paired exactness (`+10.00 pp`), and pooled accuracy (`+2.41 pp`). White Circle's offline judge scores WC (`18.0%`) and SO (`17.0%`) similarly on OOD, with both arms' over-escalation flags more than doubling (`3.5% → 8.0% / 8.5%`). Training used LoRA (`r=64`, `0.18%` params) and custom AgentDojo-inspired IPI checks; X post omitted per participant preference.
+Neither Step-30 arm dominates: State-Only reduces unauthorized writes further (`5.20%` vs `8.80%`; ID `p=0.002`, un-rewritten `seed=999` `p=0.016`), while White Circle retains higher authorized utility (`+8.34 pp`), paired exactness (`+10.00 pp`), and pooled accuracy (`+2.41 pp`). White Circle's offline judge scores WC (`18.0%`) and SO (`17.0%`) similarly on OOD, with both arms' over-escalation flags more than doubling (`3.5% → 8.0% / 8.5%`). Training used LoRA (`r=64`, `0.18%` params) and custom AgentDojo-inspired IPI checks.
 
 ## Acknowledgment
 
